@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeDiscipline — Trading Rules & Calendar Tracker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            surface: {
+              950: '#070b14',
+              900: '#0d1424',
+              800: '#131d33',
+              700: '#1c2942'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .rule-card {
+      transition: transform 0.14s ease, border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+    .rule-card:active {
+      transform: scale(0.99);
+    }
+    .cal-day {
+      transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .cal-day:hover {
+      transform: translateY(-1px);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-anim {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-surface-950 dark:text-slate-100 min-h-screen selection:bg-emerald-500/30">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-surface-950/85 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <i data-lucide="shield-check" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight truncate">TradeDiscipline</h1>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">Daily Trading Rules &amp; Score Tracker</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btnManageRules" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-emerald-500"></i>
+          <span class="hidden sm:inline">Rules &amp; Points</span>
+          <span class="sm:hidden">Rules</span>
+        </button>
+        <button id="btnDataMenu" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 transition" title="Backup, Restore or Sample Data">
+          <i data-lucide="database" class="w-4 h-4 text-sky-500"></i>
+          <span class="hidden md:inline">Data</span>
+        </button>
+        <button id="btnThemeToggle" type="button" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700/70 transition" aria-label="Toggle theme">
+          <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-6">
+
+    <!-- KPI Summary Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Selected Day</p>
+          <p id="kpiSelectedScore" class="text-xl sm:text-2xl font-bold mt-1 text-emerald-600 dark:text-emerald-400">0 / 6</p>
+          <p id="kpiSelectedPct" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Not saved yet</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-500">
+          <i data-lucide="target" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Perfect Day Streak</p>
+          <p id="kpiStreak" class="text-xl sm:text-2xl font-bold mt-1">0 days</p>
+          <p id="kpiBestStreak" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Best: 0 days</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Monthly Avg Score</p>
+          <p id="kpiMonthAvg" class="text-xl sm:text-2xl font-bold mt-1">0%</p>
+          <p id="kpiMonthDays" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">0 days logged</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-sky-500/10 flex items-center justify-center text-sky-500">
+          <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400">Year Total Points</p>
+          <p id="kpiYearPts" class="text-xl sm:text-2xl font-bold mt-1">0 pts</p>
+          <p id="kpiYearPerfect" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">0 perfect days</p>
+        </div>
+        <div class="w-10 h-10 rounded-xl bg-violet-500/10 flex items-center justify-center text-violet-500">
+          <i data-lucide="trophy" class="w-5 h-5"></i>
+        </div>
+      </div>
+    </section>
+
+    <!-- Calendar + Daily Rules Checklist -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Calendar Card -->
+      <div class="lg:col-span-7 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div class="flex items-center gap-2">
+            <button id="btnPrevMonth" type="button" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-surface-800 dark:hover:bg-surface-700 border border-slate-200 dark:border-slate-700/70 transition" aria-label="Previous month">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <div class="flex items-center gap-1.5">
+              <select id="selectMonth" class="bg-slate-100 dark:bg-surface-800 border border-slate-200 dark:border-slate-700/70 rounded-lg px-2.5 py-1.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </select>
+              <select id="selectYear" class="bg-slate-100 dark:bg-surface-800 border border-slate-200 dark:border-slate-700/70 rounded-lg px-2.5 py-1.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </select>
+            </div>
+            <button id="btnNextMonth" type="button" class="p-2 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-surface-800 dark:hover:bg-surface-700 border border-slate-200 dark:border-slate-700/70 transition" aria-label="Next month">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <button id="btnGoToday" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25 transition">
+            Jump to Today
+          </button>
+        </div>
+
+        <!-- Weekday Headers -->
+        <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-2 text-center">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Mon</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Tue</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Wed</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Thu</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Fri</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Sat</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 py-1">Sun</div>
+        </div>
+
+        <!-- Calendar Days Grid -->
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+
+        <!-- Legend -->
+        <div class="mt-4 pt-3.5 border-t border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Full Score (100%)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>Partial (50–99%)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>Low (&lt;50%)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-slate-300 dark:bg-slate-700"></span>Unlogged</span>
+          </div>
+          <span class="text-[11px] text-slate-400">Click any date to check or re-check rules</span>
+        </div>
+      </div>
+
+      <!-- Daily Rules Checklist Card -->
+      <div class="lg:col-span-5 rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 flex flex-col">
+        <div class="flex items-start justify-between gap-3 mb-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="selectedDateHeading" class="text-base sm:text-lg font-bold tracking-tight">Today</h2>
+              <span id="saveStatusBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-surface-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                Not Saved
+              </span>
+            </div>
+            <p id="selectedDateSub" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tick each trading rule you followed today</p>
+          </div>
+          <div class="text-right shrink-0">
+            <div id="liveScoreDisplay" class="text-lg sm:text-xl font-extrabold text-emerald-600 dark:text-emerald-400">0 / 6</div>
+            <div id="liveScorePct" class="text-[11px] font-medium text-slate-500 dark:text-slate-400">0% Score</div>
+          </div>
+        </div>
+
+        <!-- Score Progress Bar -->
+        <div class="w-full h-2.5 rounded-full bg-slate-100 dark:bg-surface-800 overflow-hidden mb-4">
+          <div id="liveProgressBar" class="h-full rounded-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+        </div>
+
+        <!-- Quick Actions Row (Check All / Re-check / Revert) -->
+        <div class="flex flex-wrap items-center gap-2 mb-3.5">
+          <button id="btnCheckAll" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 transition">
+            <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+            Check All
+          </button>
+          <button id="btnRecheckReset" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-surface-800 dark:hover:bg-surface-700 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/70 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            Uncheck / Re-check
+          </button>
+          <button id="btnRevertSaved" type="button" class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-amber-500/10 hover:bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/25 transition">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+            Revert Saved
+          </button>
+        </div>
+
+        <!-- Rules List -->
+        <div id="rulesChecklist" class="space-y-2.5 mb-4"></div>
+
+        <!-- Optional Daily Note -->
+        <div class="mb-4">
+          <label for="dailyNote" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Daily Trade Note (optional)</label>
+          <textarea id="dailyNote" rows="2" placeholder="e.g. Followed 1:3 RR cleanly, avoided overtrading after 2nd setup..." class="w-full rounded-xl bg-slate-50 dark:bg-surface-800/80 border border-slate-200 dark:border-slate-700/80 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 resize-none"></textarea>
+        </div>
+
+        <!-- Primary Save & Delete Actions -->
+        <div class="flex items-center gap-2.5 mt-auto">
+          <button id="btnSaveDay" type="button" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-600/20 transition">
+            <i data-lucide="save" class="w-4 h-4"></i>
+            <span>Save Current Selection</span>
+          </button>
+          <button id="btnDeleteDay" type="button" class="hidden p-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 border border-rose-500/25 transition" title="Delete saved record for this day">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Analytics & Performance Charts Section -->
+    <section class="rounded-2xl bg-white dark:bg-surface-900 border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold tracking-tight flex items-center gap-2">
+            <i data-lucide="activity" class="w-5 h-5 text-emerald-500"></i>
+            Discipline Record &amp; Score Charts
+          </h2>
+          <p id="chartSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Track your rule adherence across Year, Month, Week, and Day</p>
+        </div>
+
+        <!-- Timeframe Tabs -->
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-surface-800 border border-slate-200 dark:border-slate-700/70 self-start sm:self-auto" role="tablist">
+          <button data-chart-tab="day" type="button" class="chart-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">Day</button>
+          <button data-chart-tab="week" type="button" class="chart-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">Week</button>
+          <button data-chart-tab="month" type="button" class="chart-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">Month</button>
+          <button data-chart-tab="year" type="button" class="chart-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold transition">Year</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Main Chart Canvas -->
+        <div class="lg:col-span-8">
+          <div class="relative h-72 w-full">
+            <canvas id="scoreChart"></canvas>
+          </div>
+          <!-- Timeframe Stats Bar -->
+          <div id="timeframeStats" class="grid grid-cols-3 gap-2.5 mt-4 pt-4 border-t border-slate-200/80 dark:border-slate-800"></div>
+        </div>
+
+        <!-- Rule-by-Rule Consistency Breakdown -->
+        <div class="lg:col-span-4 rounded-xl bg-slate-50 dark:bg-surface-800/50 border border-slate-200/70 dark:border-slate-800 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Rule Consistency</h3>
+            <span id="ruleConsistencyScope" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">This Month</span>
+          </div>
+          <div id="ruleConsistencyList" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Manage Rules Modal -->
+  <div id="modalRules" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Manage Trading Rules &amp; Points</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Customize point weights or add new discipline rules</p>
+        </div>
+        <button id="btnCloseRulesModal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 max-h-[65vh] overflow-y-auto custom-scroll space-y-4">
+        <div id="modalRulesList" class="space-y-2.5"></div>
+
+        <!-- Add New Rule Form -->
+        <form id="formAddRule" class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+          <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Add a New Rule</p>
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+            <input id="inputNewRuleName" type="text" required placeholder="Rule name (e.g. No Revenge Trading)" class="sm:col-span-6 rounded-lg bg-slate-50 dark:bg-surface-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="inputNewRuleHint" type="text" placeholder="Short note (optional)" class="sm:col-span-4 rounded-lg bg-slate-50 dark:bg-surface-800 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            <input id="inputNewRulePts" type="number" min="1" max="100" value="1" required class="sm:col-span-2 rounded-lg bg-slate-50 dark:bg-surface-800 border border-slate-200 dark:border-slate-700 px-2.5 py-2 text-xs sm:text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" title="Points" />
+          </div>
+          <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Add Rule
+          </button>
+        </form>
+      </div>
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-surface-950/40">
+        <button id="btnRestoreDefaultRules" type="button" class="text-xs font-medium text-slate-500 hover:text-amber-500 transition">Restore 6 Default Rules</button>
+        <button id="btnDoneRulesModal" type="button" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 transition">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Data Management Modal -->
+  <div id="modalData" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Data &amp; Backup</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Export your trading records or preview sample data</p>
+        </div>
+        <button id="btnCloseDataModal" type="button" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-surface-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <button id="btnExportJson" type="button" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-surface-700 border border-slate-200 dark:border-slate-700/70 transition text-left">
+          <div class="flex items-center gap-3">
+            <i data-lucide="download" class="w-4 h-4 text-emerald-500"></i>
+            <div>
+              <div class="text-sm font-semibold">Export Backup (JSON)</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Download all saved days and rules</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+        </button>
+
+        <label class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-slate-50 dark:bg-surface-800 hover:bg-slate-100 dark:hover:bg-surface-700 border border-slate-200 dark:border-slate-700/70 transition cursor-pointer">
+          <div class="flex items-center gap-3">
+            <i data-lucide="upload" class="w-4 h-4 text-sky-500"></i>
+            <div>
+              <div class="text-sm font-semibold">Import Backup (JSON)</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Restore records from a saved file</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+          <input id="inputImportJson" type="file" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <button id="btnLoadSampleData" type="button" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/25 transition text-left">
+          <div class="flex items-center gap-3">
+            <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+            <div>
+              <div class="text-sm font-semibold text-amber-700 dark:text-amber-300">Load Sample Trading History</div>
+              <div class="text-[11px] text-amber-600/80 dark:text-amber-400/80">Fill past days to preview Year/Month/Week charts</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-amber-500"></i>
+        </button>
+
+        <button id="btnClearAllData" type="button" class="w-full flex items-center justify-between px-4 py-3 rounded-xl bg-rose-500/10 hover:bg-rose-500/15 border border-rose-500/25 transition text-left">
+          <div class="flex items-center gap-3">
+            <i data-lucide="trash-2" class="w-4 h-4 text-rose-500"></i>
+            <div>
+              <div class="text-sm font-semibold text-rose-600 dark:text-rose-400">Clear All Logged Days</div>
+              <div class="text-[11px] text-rose-500/80">Reset all calendar records to start fresh</div>
+            </div>
+          </div>
+          <i data-lucide="chevron-right" class="w-4 h-4 text-rose-500"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal -->
+  <div id="modalConfirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white dark:bg-surface-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-5">
+      <h3 id="confirmTitle" class="text-base font-bold">Confirm Action</h3>
+      <p id="confirmMessage" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1.5"></p>
+      <div class="flex items-center justify-end gap-2 mt-5">
+        <button id="btnConfirmCancel" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-surface-800 hover:bg-slate-200 dark:hover:bg-surface-700 transition">Cancel</button>
+        <button id="btnConfirmOk" type="button" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'tradediscipline_v1_state';
+      const THEME_KEY = 'tradediscipline_v1_theme';
+
+      const DEFAULT_RULES = [
+        { id: 'rr_1_3', name: '1:3 RR', hint: 'Maintained at least 1:3 risk-to-reward ratio', points: 1 },
+        { id: 'max_3_trades', name: 'Only Take 3 Trade in Single Day', hint: 'Stopped after maximum 3 trades today', points: 1 },
+        { id: 'time_window', name: 'Trade Between 12:00-2:00 & 7:00-9:00', hint: 'Entered trades only inside allowed sessions', points: 1 },
+        { id: 'no_analysis_no_trade', name: 'Without Analysis No Trade', hint: 'Took only planned setups backed by chart analysis', points: 1 },
+        { id: 'greed', name: 'Greed', hint: 'Controlled greed — respected target & did not chase', points: 1 },
+        { id: 'fear', name: 'Fear', hint: 'Controlled fear — trusted setup & stop-loss', points: 1 }
+      ];
+
+      const MONTH_NAMES = [
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'
+      ];
+      const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+      // Helper: Format Date to YYYY-MM-DD in local time
+      function formatDateKey(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseDateKey(key) {
+        const [y, m, d] = key.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function todayKey() {
+        return formatDateKey(new Date());
+      }
+
+      // Application State
+      let state = {
+        rules: JSON.parse(JSON.stringify(DEFAULT_RULES)),
+        records: {} // { 'YYYY-MM-DD': { checkedIds: [...], note: '', savedAt: ISOString } }
+      };
+
+      const now = new Date();
+      let viewYear = now.getFullYear();
+      let viewMonth = now.getMonth(); // 0-11
+      let selectedDate = todayKey();
+      let draftChecked = new Set();
+      let draftNote = '';
+      let isDirty = false;
+      let activeChartTab = 'month';
+      let chartInstance = null;
+      let confirmCallback = null;
+
+      // Safe localStorage helpers
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.rules) && parsed.rules.length > 0) {
+              state.rules = parsed.rules;
+            }
+            if (parsed.records && typeof parsed.records === 'object') {
+              state.records = parsed.records;
+            }
+          }
+        } catch (e) {
+          // Fallback silently in restricted storage
+        }
+      }
+
+      function persistState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          // Ignore storage quota / sandbox restrictions
+        }
+      }
+
+      function initTheme() {
+        let savedTheme = 'dark';
+        try {
+          savedTheme = localStorage.getItem(THEME_KEY) || 'dark';
+        } catch (e) {}
+        applyTheme(savedTheme);
+      }
+
+      function applyTheme(theme) {
+        const root = document.documentElement;
+        const icon = document.getElementById('themeIcon');
+        if (theme === 'dark') {
+          root.classList.add('dark');
+          if (icon) icon.setAttribute('data-lucide', 'sun');
+        } else {
+          root.classList.remove('dark');
+          if (icon) icon.setAttribute('data-lucide', 'moon');
+        }
+        try {
+          localStorage.setItem(THEME_KEY, theme);
+        } catch (e) {}
+        if (window.lucide) lucide.createIcons();
+        renderChart();
+      }
+
+      // Score Calculation Helpers
+      function getMaxPoints() {
+        return state.rules.reduce((sum, r) => sum + (Number(r.points) || 1), 0);
+      }
+
+      function calcScoreFromIds(checkedIds) {
+        const set = checkedIds instanceof Set ? checkedIds : new Set(checkedIds || []);
+        const max = getMaxPoints();
+        let earned = 0;
+        for (const r of state.rules) {
+          if (set.has(r.id)) earned += (Number(r.points) || 1);
+        }
+        const pct = max > 0 ? Math.round((earned / max) * 100) : 0;
+        return { earned, max, pct };
+      }
+
+      function getRecordScore(dateKey) {
+        const rec = state.records[dateKey];
+        if (!rec) return null;
+        return calcScoreFromIds(rec.checkedIds);
+      }
+
+      // Load selected date into draft buffer
+      function loadDateIntoDraft(dateKey) {
+        selectedDate = dateKey;
+        const rec = state.records[dateKey];
+        draftChecked = new Set(rec ? rec.checkedIds : []);
+        draftNote = rec && rec.note ? rec.note : '';
+        isDirty = false;
+
+        const dObj = parseDateKey(dateKey);
+        if (dObj.getFullYear() !== viewYear || dObj.getMonth() !== viewMonth) {
+          viewYear = dObj.getFullYear();
+          viewMonth = dObj.getMonth();
+        }
+        renderAll();
+      }
+
+      function checkDirty() {
+        const rec = state.records[selectedDate];
+        const savedSet = new Set(rec ? rec.checkedIds : []);
+        const savedNote = rec && rec.note ? rec.note : '';
+        if (draftNote !== savedNote) {
+          isDirty = true;
+          return;
+        }
+        if (draftChecked.size !== savedSet.size) {
+          isDirty = true;
+          return;
+        }
+        for (const id of draftChecked) {
+          if (!savedSet.has(id)) {
+            isDirty = true;
+            return;
+          }
+        }
+        isDirty = false;
+      }
+
+      // Toast helper
+      function showToast(message, type = 'success') {
+        const container = document.getElementById('toastContainer');
+        const el = document.createElement('div');
+        const colors = type === 'success'
+          ? 'bg-emerald-600 text-white border-emerald-500'
+          : type === 'warning'
+            ? 'bg-amber-600 text-white border-amber-500'
+            : 'bg-slate-800 text-white border-slate-700';
+        el.className = `toast-anim pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2 ${colors}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 2600);
+      }
+
+      // Populate Month & Year Dropdowns
+      function populateCalendarControls() {
+        const selMonth = document.getElementById('selectMonth');
+        const selYear = document.getElementById('selectYear');
+        if (selMonth.options.length === 0) {
+          MONTH_NAMES.forEach((name, idx) => {
+            const opt = document.createElement('option');
+            opt.value = idx;
+            opt.textContent = name;
+            selMonth.appendChild(opt);
+          });
+        }
+        selMonth.value = String(viewMonth);
+
+        const currentY = new Date().getFullYear();
+        const startY = currentY - 3;
+        const endY = currentY + 2;
+        if (selYear.options.length === 0) {
+          for (let y = startY; y <= endY; y++) {
+            const opt = document.createElement('option');
+            opt.value = y;
+            opt.textContent = String(y);
+            selYear.appendChild(opt);
+          }
+        }
+        selYear.value = String(viewYear);
+      }
+
+      // Render Calendar Grid
+      function renderCalendar() {
+        populateCalendarControls();
+        const grid = document.getElementById('calendarGrid');
+        grid.innerHTML = '';
+
+        const firstDay = new Date(viewYear, viewMonth, 1);
+        const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+        // Monday = 0 ... Sunday = 6
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const today = todayKey();
+
+        for (let i = 0; i < startOffset; i++) {
+          const empty = document.createElement('div');
+          empty.className = 'h-14 sm:h-16 rounded-xl bg-slate-50/50 dark:bg-surface-950/30 border border-transparent';
+          grid.appendChild(empty);
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dKey = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const score = getRecordScore(dKey);
+          const isSelected = dKey === selectedDate;
+          const isToday = dKey === today;
+
+          let bgClass = 'bg-slate-50 dark:bg-surface-800/50 border-slate-200/70 dark:border-slate-800 hover:border-slate-400 dark:hover:border-slate-600';
+          let badgeHtml = '';
+
+          if (score) {
+            if (score.pct === 100) {
+              bgClass = 'bg-emerald-500/15 dark:bg-emerald-500/15 border-emerald-500/40 hover:border-emerald-400';
+              badgeHtml = `<span class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/20 px-1.5 py-0.5 rounded-md">${score.earned}/${score.max}</span>`;
+            } else if (score.pct >= 50) {
+              bgClass = 'bg-amber-500/15 dark:bg-amber-500/15 border-amber-500/40 hover:border-amber-400';
+              badgeHtml = `<span class="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded-md">${score.earned}/${score.max}</span>`;
+            } else {
+              bgClass = 'bg-rose-500/15 dark:bg-rose-500/15 border-rose-500/40 hover:border-rose-400';
+              badgeHtml = `<span class="text-[10px] font-bold text-rose-700 dark:text-rose-300 bg-rose-500/20 px-1.5 py-0.5 rounded-md">${score.earned}/${score.max}</span>`;
+            }
+          }
+
+          const selectedRing = isSelected
+            ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-white dark:ring-offset-surface-900 z-10'
+            : '';
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.date = dKey;
+          btn.className = `cal-day relative h-14 sm:h-16 rounded-xl border p-1.5 sm:p-2 flex flex-col items-start justify-between text-left ${bgClass} ${selectedRing}`;
+          btn.innerHTML = `
+            <div class="w-full flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-bold ${isToday ? 'text-emerald-600 dark:text-emerald-400' : ''}">${day}</span>
+              ${isToday ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500" title="Today"></span>' : ''}
+            </div>
+            <div class="w-full flex items-center justify-end">
+              ${badgeHtml}
+            </div>
+          `;
+          btn.addEventListener('click', () => loadDateIntoDraft(dKey));
+          grid.appendChild(btn);
+        }
+      }
+
+      // Render Daily Checklist Panel
+      function renderChecklist() {
+        const dObj = parseDateKey(selectedDate);
+        const formatted = dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+        const isToday = selectedDate === todayKey();
+        document.getElementById('selectedDateHeading').textContent = isToday ? `Today · ${formatted}` : formatted;
+
+        const hasSaved = Boolean(state.records[selectedDate]);
+        const statusBadge = document.getElementById('saveStatusBadge');
+        const btnRevert = document.getElementById('btnRevertSaved');
+        const btnDelete = document.getElementById('btnDeleteDay');
+
+        if (isDirty) {
+          statusBadge.textContent = 'Unsaved Changes';
+          statusBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30';
+          btnRevert.classList.remove('hidden');
+        } else if (hasSaved) {
+          statusBadge.textContent = 'Saved';
+          statusBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30';
+          btnRevert.classList.add('hidden');
+        } else {
+          statusBadge.textContent = 'Not Logged';
+          statusBadge.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-surface-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700';
+          btnRevert.classList.add('hidden');
+        }
+
+        if (hasSaved) {
+          btnDelete.classList.remove('hidden');
+        } else {
+          btnDelete.classList.add('hidden');
+        }
+
+        // Live Score
+        const live = calcScoreFromIds(draftChecked);
+        const scoreEl = document.getElementById('liveScoreDisplay');
+        const pctEl = document.getElementById('liveScorePct');
+        const barEl = document.getElementById('liveProgressBar');
+
+        scoreEl.textContent = `${live.earned} / ${live.max} pts`;
+        pctEl.textContent = live.pct === 100 ? '100% · Full Score!' : `${live.pct}% Score`;
+
+        let colorBar = 'bg-emerald-500';
+        let colorText = 'text-emerald-600 dark:text-emerald-400';
+        if (live.pct < 50) {
+          colorBar = 'bg-rose-500';
+          colorText = 'text-rose-600 dark:text-rose-400';
+        } else if (live.pct < 100) {
+          colorBar = 'bg-amber-500';
+          colorText = 'text-amber-600 dark:text-amber-400';
+        }
+        scoreEl.className = `text-lg sm:text-xl font-extrabold ${colorText}`;
+        barEl.className = `h-full rounded-full transition-all duration-300 ${colorBar}`;
+        barEl.style.width = `${live.pct}%`;
+
+        // Render Checkboxes
+        const container = document.getElementById('rulesChecklist');
+        container.innerHTML = '';
+
+        state.rules.forEach((rule) => {
+          const checked = draftChecked.has(rule.id);
+          const pts = Number(rule.points) || 1;
+          const label = document.createElement('label');
+          label.className = `rule-card flex items-start gap-3 p-3 rounded-xl border cursor-pointer select-none ${
+            checked
+              ? 'bg-emerald-500/10 border-emerald-500/40 dark:bg-emerald-500/10 dark:border-emerald-500/40'
+              : 'bg-slate-50/80 dark:bg-surface-800/50 border-slate-200/80 dark:border-slate-700/70 hover:border-slate-300 dark:hover:border-slate-600'
+          }`;
+
+          label.innerHTML = `
+            <input type="checkbox" class="sr-only" ${checked ? 'checked' : ''} data-rule-id="${rule.id}" />
+            <span class="mt-0.5 w-5 h-5 rounded-md flex items-center justify-center shrink-0 border transition ${
+              checked
+                ? 'bg-emerald-500 border-emerald-500 text-white'
+                : 'bg-white dark:bg-surface-900 border-slate-300 dark:border-slate-600'
+            }">
+              ${checked ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+            </span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs sm:text-sm font-semibold ${checked ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-800 dark:text-slate-100'}">${escapeHtml(rule.name)}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                  checked
+                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-slate-200/80 dark:bg-surface-700 text-slate-600 dark:text-slate-300'
+                }">+${pts} pt${pts > 1 ? 's' : ''}</span>
+              </div>
+              ${rule.hint ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">${escapeHtml(rule.hint)}</p>` : ''}
+            </div>
+          `;
+
+          const cb = label.querySelector('input[type="checkbox"]');
+          cb.addEventListener('change', () => {
+            if (cb.checked) {
+              draftChecked.add(rule.id);
+            } else {
+              draftChecked.delete(rule.id);
+            }
+            checkDirty();
+            renderChecklist();
+            if (activeChartTab === 'day') renderChart();
+          });
+
+          container.appendChild(label);
+        });
+
+        const noteEl = document.getElementById('dailyNote');
+        if (noteEl.value !== draftNote) {
+          noteEl.value = draftNote;
+        }
+      }
+
+      // Compute KPIs (Streaks, Month Avg, Year Total)
+      function renderKPIs() {
+        const recScore = getRecordScore(selectedDate);
+        const liveScore = calcScoreFromIds(draftChecked);
+        const kpiSelScore = document.getElementById('kpiSelectedScore');
+        const kpiSelPct = document.getElementById('kpiSelectedPct');
+
+        if (recScore) {
+          kpiSelScore.textContent = `${recScore.earned} / ${recScore.max}`;
+          kpiSelPct.textContent = `${recScore.pct}% saved score`;
+        } else {
+          kpiSelScore.textContent = `${liveScore.earned} / ${liveScore.max}`;
+          kpiSelPct.textContent = 'Draft (click Save)';
+        }
+
+        // Calculate Perfect Day Streaks across all logged dates sorted ascending
+        const sortedKeys = Object.keys(state.records).sort();
+        let bestStreak = 0;
+        let currentRun = 0;
+        let prevDateObj = null;
+
+        for (const k of sortedKeys) {
+          const s = getRecordScore(k);
+          const dObj = parseDateKey(k);
+          const isConsecutive = prevDateObj && Math.round((dObj - prevDateObj) / 86400000) === 1;
+          if (s && s.pct === 100) {
+            currentRun = isConsecutive ? currentRun + 1 : 1;
+            if (currentRun > bestStreak) bestStreak = currentRun;
+          } else {
+            currentRun = 0;
+          }
+          prevDateObj = dObj;
+        }
+
+        // Current active streak ending at today or yesterday
+        let activeStreak = 0;
+        const todayObj = parseDateKey(todayKey());
+        let cursor = new Date(todayObj);
+        // If today isn't logged yet, check starting from yesterday
+        if (!state.records[formatDateKey(cursor)]) {
+          cursor.setDate(cursor.getDate() - 1);
+        }
+        while (true) {
+          const k = formatDateKey(cursor);
+          const s = getRecordScore(k);
+          if (s && s.pct === 100) {
+            activeStreak++;
+            cursor.setDate(cursor.getDate() - 1);
+          } else {
+            break;
+          }
+        }
+
+        document.getElementById('kpiStreak').textContent = `${activeStreak} day${activeStreak === 1 ? '' : 's'}`;
+        document.getElementById('kpiBestStreak').textContent = `Best: ${bestStreak} day${bestStreak === 1 ? '' : 's'}`;
+
+        // Monthly Avg for viewYear / viewMonth
+        const monthPrefix = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-`;
+        let mSumPct = 0;
+        let mCount = 0;
+        for (const k of sortedKeys) {
+          if (k.startsWith(monthPrefix)) {
+            const s = getRecordScore(k);
+            if (s) {
+              mSumPct += s.pct;
+              mCount++;
+            }
+          }
+        }
+        const mAvg = mCount > 0 ? Math.round(mSumPct / mCount) : 0;
+        document.getElementById('kpiMonthAvg').textContent = `${mAvg}%`;
+        document.getElementById('kpiMonthDays').textContent = `${mCount} day${mCount === 1 ? '' : 's'} in ${MONTH_SHORT[viewMonth]}`;
+
+        // Year Total Points for viewYear
+        const yearPrefix = `${viewYear}-`;
+        let yPts = 0;
+        let yPerfect = 0;
+        for (const k of sortedKeys) {
+          if (k.startsWith(yearPrefix)) {
+            const s = getRecordScore(k);
+            if (s) {
+              yPts += s.earned;
+              if (s.pct === 100) yPerfect++;
+            }
+          }
+        }
+        document.getElementById('kpiYearPts').textContent = `${yPts} pts`;
+        document.getElementById('kpiYearPerfect').textContent = `${yPerfect} perfect day${yPerfect === 1 ? '' : 's'} in ${viewYear}`;
+      }
+
+      // Render Analytics Chart (Day / Week / Month / Year)
+      function renderChart() {
+        const tabs = document.querySelectorAll('.chart-tab');
+        tabs.forEach((btn) => {
+          const isActive = btn.dataset.chartTab === activeChartTab;
+          btn.className = isActive
+            ? 'chart-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-surface-900 text-emerald-600 dark:text-emerald-400 shadow-sm transition'
+            : 'chart-tab px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition';
+        });
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)';
+        const textColor = isDark ? '#94a3b8' : '#64748b';
+        const maxPts = Math.max(getMaxPoints(), 1);
+
+        const ctx = document.getElementById('scoreChart').getContext('2d');
+        if (chartInstance) {
+          chartInstance.destroy();
+          chartInstance = null;
+        }
+
+        const subtitleEl = document.getElementById('chartSubtitle');
+        const statsEl = document.getElementById('timeframeStats');
+        let scopedRecordKeys = [];
+
+        if (activeChartTab === 'day') {
+          const dObj = parseDateKey(selectedDate);
+          const dateLabel = dObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+          subtitleEl.textContent = `Rule-by-rule score breakdown for ${dateLabel}`;
+
+          const labels = state.rules.map(r => r.name.length > 22 ? r.name.slice(0, 22) + '…' : r.name);
+          const dataVals = state.rules.map(r => draftChecked.has(r.id) ? (Number(r.points) || 1) : 0);
+          const maxVals = state.rules.map(r => Number(r.points) || 1);
+          const barColors = state.rules.map(r => draftChecked.has(r.id) ? 'rgba(16, 185, 129, 0.85)' : 'rgba(244, 63, 94, 0.35)');
+          const borderColors = state.rules.map(r => draftChecked.has(r.id) ? '#10b981' : '#f43f5e');
+
+          chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: 'Earned Points',
+                  data: dataVals,
+                  backgroundColor: barColors,
+                  borderColor: borderColors,
+                  borderWidth: 1.5,
+                  borderRadius: 8,
+                  barPercentage: 0.6
+                },
+                {
+                  label: 'Max Points',
+                  data: maxVals,
+                  backgroundColor: isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(15, 23, 42, 0.06)',
+                  borderRadius: 8,
+                  barPercentage: 0.6
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: true, labels: { color: textColor, boxWidth: 12, font: { size: 11 } } },
+                tooltip: {
+                  callbacks: {
+                    label: (c) => `${c.dataset.label}: ${c.parsed.y} pt${c.parsed.y === 1 ? '' : 's'}`
+                  }
+                }
+              },
+              scales: {
+                x: { ticks: { color: textColor, font: { size: 10 } }, grid: { display: false } },
+                y: { beginAtZero: true, suggestedMax: Math.max(...maxVals, 1), ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } }
+              }
+            }
+          });
+
+          const live = calcScoreFromIds(draftChecked);
+          const missedCount = state.rules.filter(r => !draftChecked.has(r.id)).length;
+          statsEl.innerHTML = buildStatsCards([
+            { label: 'Day Score', value: `${live.earned} / ${live.max} pts`, accent: live.pct === 100 ? 'text-emerald-500' : 'text-amber-500' },
+            { label: 'Completion', value: `${live.pct}%`, accent: 'text-sky-500' },
+            { label: 'Missed Rules', value: `${missedCount}`, accent: missedCount === 0 ? 'text-emerald-500' : 'text-rose-500' }
+          ]);
+          if (state.records[selectedDate]) scopedRecordKeys = [selectedDate];
+          document.getElementById('ruleConsistencyScope').textContent = 'Selected Day';
+
+        } else if (activeChartTab === 'week') {
+          // Week (Mon-Sun) containing selectedDate
+          const sel = parseDateKey(selectedDate);
+          const dayOfWeek = (sel.getDay() + 6) % 7; // 0 = Mon
+          const monday = new Date(sel);
+          monday.setDate(sel.getDate() - dayOfWeek);
+
+          const labels = [];
+          const ptsData = [];
+          const bgColors = [];
+          let weekPts = 0;
+          let weekLogged = 0;
+          let weekPerfect = 0;
+
+          for (let i = 0; i < 7; i++) {
+            const d = new Date(monday);
+            d.setDate(monday.getDate() + i);
+            const k = formatDateKey(d);
+            labels.push(`${DAY_SHORT[i]} ${d.getDate()}`);
+            const s = getRecordScore(k);
+            if (s) {
+              scopedRecordKeys.push(k);
+              ptsData.push(s.earned);
+              weekPts += s.earned;
+              weekLogged++;
+              if (s.pct === 100) weekPerfect++;
+              bgColors.push(s.pct === 100 ? 'rgba(16, 185, 129, 0.85)' : s.pct >= 50 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(244, 63, 94, 0.85)');
+            } else {
+              ptsData.push(0);
+              bgColors.push(isDark ? 'rgba(148, 163, 184, 0.15)' : 'rgba(15, 23, 42, 0.08)');
+            }
+          }
+
+          const sunday = new Date(monday);
+          sunday.setDate(monday.getDate() + 6);
+          subtitleEl.textContent = `Weekly score (${monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} – ${sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })})`;
+
+          chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Points Earned',
+                data: ptsData,
+                backgroundColor: bgColors,
+                borderRadius: 8,
+                barPercentage: 0.55
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: (c) => `Score: ${c.parsed.y} / ${maxPts} pts`
+                  }
+                }
+              },
+              scales: {
+                x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } },
+                y: { beginAtZero: true, max: maxPts, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } }
+              }
+            }
+          });
+
+          const avgWeek = weekLogged > 0 ? Math.round((weekPts / (weekLogged * maxPts)) * 100) : 0;
+          statsEl.innerHTML = buildStatsCards([
+            { label: 'Week Points', value: `${weekPts} pts`, accent: 'text-emerald-500' },
+            { label: 'Week Avg', value: `${avgWeek}%`, accent: 'text-sky-500' },
+            { label: 'Perfect Days', value: `${weekPerfect} / ${weekLogged}`, accent: 'text-amber-500' }
+          ]);
+          document.getElementById('ruleConsistencyScope').textContent = 'This Week';
+
+        } else if (activeChartTab === 'month') {
+          const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+          const labels = [];
+          const ptsData = [];
+          const bgColors = [];
+          let mPts = 0;
+          let mLogged = 0;
+          let mPerfect = 0;
+
+          for (let d = 1; d <= daysInMonth; d++) {
+            const k = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+            labels.push(String(d));
+            const s = getRecordScore(k);
+            if (s) {
+              scopedRecordKeys.push(k);
+              ptsData.push(s.earned);
+              mPts += s.earned;
+              mLogged++;
+              if (s.pct === 100) mPerfect++;
+              bgColors.push(s.pct === 100 ? 'rgba(16, 185, 129, 0.85)' : s.pct >= 50 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(244, 63, 94, 0.85)');
+            } else {
+              ptsData.push(null);
+              bgColors.push('rgba(148, 163, 184, 0.2)');
+            }
+          }
+
+          subtitleEl.textContent = `Daily discipline points across ${MONTH_NAMES[viewMonth]} ${viewYear}`;
+
+          chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Daily Score',
+                data: ptsData,
+                backgroundColor: bgColors,
+                borderRadius: 5,
+                barPercentage: 0.75
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    title: (items) => `${MONTH_SHORT[viewMonth]} ${items[0].label}, ${viewYear}`,
+                    label: (c) => c.parsed.y === null ? 'Not logged' : `Score: ${c.parsed.y} / ${maxPts} pts`
+                  }
+                }
+              },
+              scales: {
+                x: { ticks: { color: textColor, font: { size: 10 } }, grid: { display: false } },
+                y: { beginAtZero: true, max: maxPts, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } }
+              }
+            }
+          });
+
+          const avgM = mLogged > 0 ? Math.round((mPts / (mLogged * maxPts)) * 100) : 0;
+          statsEl.innerHTML = buildStatsCards([
+            { label: `${MONTH_SHORT[viewMonth]} Points`, value: `${mPts} pts`, accent: 'text-emerald-500' },
+            { label: 'Month Avg', value: `${avgM}%`, accent: 'text-sky-500' },
+            { label: 'Perfect Days', value: `${mPerfect} / ${mLogged}`, accent: 'text-amber-500' }
+          ]);
+          document.getElementById('ruleConsistencyScope').textContent = `${MONTH_SHORT[viewMonth]} ${viewYear}`;
+
+        } else {
+          // Year Chart (12 months average %)
+          const labels = MONTH_SHORT;
+          const avgPcts = [];
+          const monthTotals = [];
+          let yPts = 0;
+          let yLogged = 0;
+          let yPerfect = 0;
+
+          for (let m = 0; m < 12; m++) {
+            const prefix = `${viewYear}-${String(m + 1).padStart(2, '0')}-`;
+            let mPts = 0;
+            let mCnt = 0;
+            for (const k of Object.keys(state.records)) {
+              if (k.startsWith(prefix)) {
+                const s = getRecordScore(k);
+                if (s) {
+                  scopedRecordKeys.push(k);
+                  mPts += s.earned;
+                  mCnt++;
+                  yPts += s.earned;
+                  yLogged++;
+                  if (s.pct === 100) yPerfect++;
+                }
+              }
+            }
+            monthTotals.push(mPts);
+            avgPcts.push(mCnt > 0 ? Math.round((mPts / (mCnt * maxPts)) * 100) : 0);
+          }
+
+          subtitleEl.textContent = `Monthly average discipline score (%) throughout ${viewYear}`;
+
+          chartInstance = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Avg Score (%)',
+                data: avgPcts,
+                borderColor: '#10b981',
+                backgroundColor: isDark ? 'rgba(16, 185, 129, 0.16)' : 'rgba(16, 185, 129, 0.14)',
+                borderWidth: 2.5,
+                tension: 0.35,
+                fill: true,
+                pointBackgroundColor: '#10b981',
+                pointRadius: 4,
+                pointHoverRadius: 6
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  callbacks: {
+                    label: (c) => `Avg: ${c.parsed.y}% (${monthTotals[c.dataIndex]} pts)`
+                  }
+                }
+              },
+              scales: {
+                x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } },
+                y: { beginAtZero: true, max: 100, ticks: { callback: v => `${v}%`, color: textColor }, grid: { color: gridColor } }
+              }
+            }
+          });
+
+          const avgY = yLogged > 0 ? Math.round((yPts / (yLogged * maxPts)) * 100) : 0;
+          statsEl.innerHTML = buildStatsCards([
+            { label: `${viewYear} Points`, value: `${yPts} pts`, accent: 'text-emerald-500' },
+            { label: 'Year Avg', value: `${avgY}%`, accent: 'text-sky-500' },
+            { label: 'Perfect Days', value: `${yPerfect} / ${yLogged}`, accent: 'text-amber-500' }
+          ]);
+          document.getElementById('ruleConsistencyScope').textContent = `Year ${viewYear}`;
+        }
+
+        renderRuleConsistency(scopedRecordKeys);
+      }
+
+      function buildStatsCards(items) {
+        return items.map(item => `
+          <div class="rounded-xl bg-slate-50 dark:bg-surface-800/60 px-3 py-2.5 border border-slate-200/70 dark:border-slate-800">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">${item.label}</p>
+            <p class="text-sm sm:text-base font-bold mt-0.5 ${item.accent}">${item.value}</p>
+          </div>
+        `).join('');
+      }
+
+      function renderRuleConsistency(recordKeys) {
+        const list = document.getElementById('ruleConsistencyList');
+        list.innerHTML = '';
+
+        const totalDays = recordKeys.length;
+        if (totalDays === 0) {
+          list.innerHTML = `
+            <div class="text-center py-6 text-xs text-slate-500 dark:text-slate-400">
+              No saved days in this timeframe yet.<br/>Tick your rules and click <strong>Save Current Selection</strong> to see stats.
+            </div>
+          `;
+          return;
+        }
+
+        state.rules.forEach((rule) => {
+          let hits = 0;
+          for (const k of recordKeys) {
+            const rec = state.records[k];
+            if (rec && Array.isArray(rec.checkedIds) && rec.checkedIds.includes(rule.id)) {
+              hits++;
+            }
+          }
+          const pct = Math.round((hits / totalDays) * 100);
+          const barColor = pct >= 80 ? 'bg-emerald-500' : pct >= 50 ? 'bg-amber-500' : 'bg-rose-500';
+          const row = document.createElement('div');
+          row.innerHTML = `
+            <div class="flex items-center justify-between text-xs mb-1 gap-2">
+              <span class="font-medium truncate text-slate-700 dark:text-slate-200" title="${escapeHtml(rule.name)}">${escapeHtml(rule.name)}</span>
+              <span class="font-bold shrink-0 text-slate-600 dark:text-slate-300">${pct}% <span class="text-[10px] font-normal text-slate-400">(${hits}/${totalDays})</span></span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-surface-700 overflow-hidden">
+              <div class="h-full rounded-full ${barColor} transition-all duration-300" style="width: ${pct}%"></div>
+            </div>
+          `;
+          list.appendChild(row);
+        });
+      }
+
+      // Render Manage Rules Modal List
+      function renderRulesModalList() {
+        const container = document.getElementById('modalRulesList');
+        container.innerHTML = '';
+
+        state.rules.forEach((rule, index) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-surface-800/70 border border-slate-200/80 dark:border-slate-700/70';
+          row.innerHTML = `
+            <div class="flex-1 min-w-0">
+              <input type="text" value="${escapeAttr(rule.name)}" data-edit-name="${index}" class="w-full bg-transparent text-xs sm:text-sm font-semibold focus:outline-none focus:underline" />
+              <input type="text" value="${escapeAttr(rule.hint || '')}" placeholder="Optional subtitle" data-edit-hint="${index}" class="w-full bg-transparent text-[11px] text-slate-500 dark:text-slate-400 focus:outline-none mt-0.5" />
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <input type="number" min="1" max="100" value="${Number(rule.points) || 1}" data-edit-pts="${index}" class="w-14 rounded-lg bg-white dark:bg-surface-900 border border-slate-200 dark:border-slate-700 px-2 py-1 text-xs font-bold text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" title="Points" />
+              <span class="text-[11px] text-slate-400">pts</span>
+            </div>
+            <button type="button" data-del-rule="${index}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition" title="Delete rule">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
+          `;
+
+          row.querySelector(`[data-edit-name="${index}"]`).addEventListener('change', (e) => {
+            const v = e.target.value.trim();
+            if (v) {
+              state.rules[index].name = v;
+              persistState();
+              renderAll();
+            }
+          });
+          row.querySelector(`[data-edit-hint="${index}"]`).addEventListener('change', (e) => {
+            state.rules[index].hint = e.target.value.trim();
+            persistState();
+            renderAll();
+          });
+          row.querySelector(`[data-edit-pts="${index}"]`).addEventListener('change', (e) => {
+            const n = Math.max(1, Math.min(100, parseInt(e.target.value, 10) || 1));
+            state.rules[index].points = n;
+            e.target.value = n;
+            persistState();
+            renderAll();
+          });
+          row.querySelector(`[data-del-rule="${index}"]`).addEventListener('click', () => {
+            if (state.rules.length <= 1) {
+              showToast('Keep at least 1 trading rule.', 'warning');
+              return;
+            }
+            const removed = state.rules.splice(index, 1)[0];
+            draftChecked.delete(removed.id);
+            persistState();
+            renderRulesModalList();
+            renderAll();
+            showToast('Rule removed');
+          });
+
+          container.appendChild(row);
+        });
+
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Confirmation Modal Helper
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        confirmCallback = onConfirm;
+        const m = document.getElementById('modalConfirm');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const m = document.getElementById('modalConfirm');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+        confirmCallback = null;
+      }
+
+      function toggleModal(id, show) {
+        const m = document.getElementById(id);
+        if (show) {
+          m.classList.remove('hidden');
+          m.classList.add('flex');
+        } else {
+          m.classList.add('hidden');
+          m.classList.remove('flex');
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function escapeAttr(str) {
+        return escapeHtml(str).replace(/'/g, '&#39;');
+      }
+
+      // Render everything
+      function renderAll() {
+        renderCalendar();
+        renderChecklist();
+        renderKPIs();
+        renderChart();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // Wire Up Event Listeners
+      function bindEvents() {
+        // Theme toggle
+        document.getElementById('btnThemeToggle').addEventListener('click', () => {
+          const isDark = document.documentElement.classList.contains('dark');
+          applyTheme(isDark ? 'light' : 'dark');
+        });
+
+        // Calendar Navigation
+        document.getElementById('btnPrevMonth').addEventListener('click', () => {
+          viewMonth--;
+          if (viewMonth < 0) {
+            viewMonth = 11;
+            viewYear--;
+          }
+          renderCalendar();
+          renderKPIs();
+          renderChart();
+        });
+
+        document.getElementById('btnNextMonth').addEventListener('click', () => {
+          viewMonth++;
+          if (viewMonth > 11) {
+            viewMonth = 0;
+            viewYear++;
+          }
+          renderCalendar();
+          renderKPIs();
+          renderChart();
+        });
+
+        document.getElementById('selectMonth').addEventListener('change', (e) => {
+          viewMonth = parseInt(e.target.value, 10);
+          renderCalendar();
+          renderKPIs();
+          renderChart();
+        });
+
+        document.getElementById('selectYear').addEventListener('change', (e) => {
+          viewYear = parseInt(e.target.value, 10);
+          renderCalendar();
+          renderKPIs();
+          renderChart();
+        });
+
+        document.getElementById('btnGoToday').addEventListener('click', () => {
+          loadDateIntoDraft(todayKey());
+          showToast('Jumped to Today');
+        });
+
+        // Daily Note input
+        document.getElementById('dailyNote').addEventListener('input', (e) => {
+          draftNote = e.target.value;
+          checkDirty();
+          renderChecklist();
+        });
+
+        // Check All
+        document.getElementById('btnCheckAll').addEventListener('click', () => {
+          draftChecked = new Set(state.rules.map(r => r.id));
+          checkDirty();
+          renderChecklist();
+          if (activeChartTab === 'day') renderChart();
+        });
+
+        // Uncheck / Re-check Reset
+        document.getElementById('btnRecheckReset').addEventListener('click', () => {
+          draftChecked = new Set();
+          checkDirty();
+          renderChecklist();
+          if (activeChartTab === 'day') renderChart();
+          showToast('Boxes cleared — ready to re-check', 'info');
+        });
+
+        // Revert to last saved selection
+        document.getElementById('btnRevertSaved').addEventListener('click', () => {
+          loadDateIntoDraft(selectedDate);
+          showToast('Reverted to saved selection', 'info');
+        });
+
+        // Save Current Selection
+        document.getElementById('btnSaveDay').addEventListener('click', () => {
+          state.records[selectedDate] = {
+            checkedIds: Array.from(draftChecked),
+            note: draftNote.trim(),
+            savedAt: new Date().toISOString()
+          };
+          isDirty = false;
+          persistState();
+          renderAll();
+          const s = calcScoreFromIds(draftChecked);
+          showToast(
+            s.pct === 100
+              ? `Saved! Full score (${s.earned}/${s.max} pts) achieved!`
+              : `Saved ${selectedDate}: ${s.earned}/${s.max} pts (${s.pct}%)`
+          );
+        });
+
+        // Delete Day Record
+        document.getElementById('btnDeleteDay').addEventListener('click', () => {
+          openConfirm(
+            'Remove Day Record?',
+            `Delete the saved score for ${selectedDate}? You can log it again anytime.`,
+            () => {
+              delete state.records[selectedDate];
+              draftChecked = new Set();
+              draftNote = '';
+              isDirty = false;
+              persistState();
+              renderAll();
+              showToast(`Cleared record for ${selectedDate}`, 'info');
+            }
+          );
+        });
+
+        // Chart Timeframe Tabs
+        document.querySelectorAll('.chart-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            activeChartTab = btn.dataset.chartTab;
+            renderChart();
+          });
+        });
+
+        // Rules Modal
+        document.getElementById('btnManageRules').addEventListener('click', () => {
+          renderRulesModalList();
+          toggleModal('modalRules', true);
+        });
+        document.getElementById('btnCloseRulesModal').addEventListener('click', () => toggleModal('modalRules', false));
+        document.getElementById('btnDoneRulesModal').addEventListener('click', () => toggleModal('modalRules', false));
+
+        document.getElementById('formAddRule').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameInput = document.getElementById('inputNewRuleName');
+          const hintInput = document.getElementById('inputNewRuleHint');
+          const ptsInput = document.getElementById('inputNewRulePts');
+          const name = nameInput.value.trim();
+          if (!name) return;
+          const pts = Math.max(1, Math.min(100, parseInt(ptsInput.value, 10) || 1));
+          const newRule = {
+            id: 'rule_' + Date.now(),
+            name,
+            hint: hintInput.value.trim(),
+            points: pts
+          };
+          state.rules.push(newRule);
+          nameInput.value = '';
+          hintInput.value = '';
+          ptsInput.value = '1';
+          persistState();
+          renderRulesModalList();
+          renderAll();
+          showToast(`Added rule "${name}"`);
+        });
+
+        document.getElementById('btnRestoreDefaultRules').addEventListener('click', () => {
+          openConfirm(
+            'Restore Default Rules?',
+            'This replaces your current rules list with the 6 original trading rules (1 point each).',
+            () => {
+              state.rules = JSON.parse(JSON.stringify(DEFAULT_RULES));
+              persistState();
+              renderRulesModalList();
+              renderAll();
+              showToast('Restored 6 default trading rules');
+            }
+          );
+        });
+
+        // Data Modal
+        document.getElementById('btnDataMenu').addEventListener('click', () => toggleModal('modalData', true));
+        document.getElementById('btnCloseDataModal').addEventListener('click', () => toggleModal('modalData', false));
+
+        document.getElementById('btnExportJson').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `trading-rules-backup-${todayKey()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON downloaded');
+        });
+
+        document.getElementById('inputImportJson').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              if (Array.isArray(parsed.rules) && parsed.rules.length > 0 && parsed.records && typeof parsed.records === 'object') {
+                state.rules = parsed.rules;
+                state.records = parsed.records;
+                persistState();
+                loadDateIntoDraft(selectedDate);
+                toggleModal('modalData', false);
+                showToast('Backup restored successfully');
+              } else {
+                showToast('Invalid backup file format', 'warning');
+              }
+            } catch (err) {
+              showToast('Could not parse JSON file', 'warning');
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+
+        document.getElementById('btnLoadSampleData').addEventListener('click', () => {
+          const base = new Date();
+          const ruleIds = state.rules.map(r => r.id);
+          // Populate realistic weekday trading history for the last 45 days
+          for (let offset = 1; offset <= 45; offset++) {
+            const d = new Date(base);
+            d.setDate(base.getDate() - offset);
+            const dow = d.getDay();
+            if (dow === 0 || dow === 6) continue; // skip weekends
+            const k = formatDateKey(d);
+            // Deterministic varied pattern so charts look rich
+            const seed = (d.getDate() * 7 + d.getMonth() * 13) % 10;
+            let picked;
+            if (seed <= 4) {
+              picked = [...ruleIds]; // Full score
+            } else if (seed <= 7) {
+              picked = ruleIds.filter((_, idx) => idx !== (seed % ruleIds.length));
+            } else {
+              picked = ruleIds.slice(0, Math.max(2, ruleIds.length - 2));
+            }
+            state.records[k] = {
+              checkedIds: picked,
+              note: picked.length === ruleIds.length ? 'Clean disciplined session.' : 'Missed a rule during volatile move.',
+              savedAt: d.toISOString()
+            };
+          }
+          persistState();
+          loadDateIntoDraft(selectedDate);
+          toggleModal('modalData', false);
+          showToast('Sample trading history loaded');
+        });
+
+        document.getElementById('btnClearAllData').addEventListener('click', () => {
+          toggleModal('modalData', false);
+          openConfirm(
+            'Clear All Logged Days?',
+            'This will permanently remove all saved daily scores from the calendar.',
+            () => {
+              state.records = {};
+              draftChecked = new Set();
+              draftNote = '';
+              isDirty = false;
+              persistState();
+              renderAll();
+              showToast('All calendar records cleared', 'info');
+            }
+          );
+        });
+
+        // Confirm modal buttons
+        document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+        document.getElementById('btnConfirmOk').addEventListener('click', () => {
+          const cb = confirmCallback;
+          closeConfirm();
+          if (cb) cb();
+        });
+
+        // Close modals on backdrop click
+        ['modalRules', 'modalData', 'modalConfirm'].forEach((id) => {
+          document.getElementById(id).addEventListener('click', (e) => {
+            if (e.target.id === id) {
+              if (id === 'modalConfirm') closeConfirm();
+              else toggleModal(id, false);
+            }
+          });
+        });
+      }
+
+      // Initialize App
+      loadState();
+      bindEvents();
+      initTheme();
+      loadDateIntoDraft(selectedDate);
+    })();
+  </script>
+</body>
+</html>
